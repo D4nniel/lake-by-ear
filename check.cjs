@@ -13,6 +13,9 @@ assert.deepEqual(plain(lake.questions(lake.sample).map(q=>[q.name,q.days.map(d=>
   ['highQ',[6]],['riseQ',[4]],['gapQ',[7]],['flatQ',[9]],['fallQ',[3]],['lowQ',[1]]
 ]);
 assert.equal(lake.difference(lake.sample,2,3),38);
+assert.deepEqual(plain(lake.questions(lake.field).map(q=>[q.name,q.days.map(d=>d+1)])),[
+  ['highQ',[5]],['riseQ',[2]],['gapQ',[6]],['flatQ',[8]],['fallQ',[9]],['lowQ',[1]]
+]);
 assert.equal(lake.difference(lake.sample,4,5),16);
 assert.equal(lake.difference(lake.sample,6,7),null);
 assert.equal(lake.difference(lake.sample,0,5),72);

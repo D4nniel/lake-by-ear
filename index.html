@@ -75,7 +75,26 @@ footer{padding:14px 0 25px;font-size:14px;color:var(--dim);flex-wrap:wrap}
 @media(max-width:385px){body{width:94%}.deck{padding-inline:12px}.rail h2{font-size:16px}.rail .light{font-size:12px}.brand{font-size:19px}.eyebrow{letter-spacing:1.1px}.transport{gap:6px}#scene{width:32%;top:4px}.current strong{font-size:20px}.compare h2{font-size:16px}#pin i{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(forced-colors:active){button,select,.practice{border:1px solid ButtonText}.practice :focus-visible{outline-color:Highlight}}
-@media print{header,.tools,#scene,.transport,#day,.hints,button,#editor,#how,footer,.practice,.legend{display:none!important}.layout{display:block}.curtain{display:none}.deck{box-shadow:none}}
+button.skip:not(:focus){min-height:0;padding:0;border:0;margin:0}
+button.skip:focus{display:block;position:relative;width:100%;background:var(--white);color:var(--pine);border:2px solid var(--pine);margin-block:12px}
+#fresh{background:white;color:var(--pine);margin-top:10px}
+#paper,#paperTask{display:none}
+@media print{
+ @page{margin:14mm}
+ body{width:auto;color:black;background:white;font-size:11pt;line-height:1.25}
+ header,.layout,.opening,.skip,#errorAudio,#editor,#how,footer,summary{display:none!important}
+ .folds,#table{margin:0;border:0}
+ #paper,#paperTask{display:block}
+ #paper h2{font:normal 22pt Georgia,serif;color:#114841}
+ #paperTask h2{font-size:14pt}
+ #paperTask ol{padding-left:1.5em;margin:7pt 0 0}
+ #paperTask li{margin:5pt 0;border-bottom:1px solid #899997;padding-bottom:14pt;break-inside:avoid}
+ #paper p,#trend{color:black;margin:5pt 0 7pt}
+ #table .inside{max-width:none;padding:0 0 12pt}
+ #table td,#table th{font-size:10.5pt;padding:3pt 6pt;border-bottom:1px solid #a2b1ad}
+ #table thead th{border-block:1.5pt solid #114841}
+ #table button{display:inline;color:black;border:none;min-height:0;padding:0;font:inherit;background:none}
+}
 
 </style>
 </head>
@@ -113,6 +132,7 @@ footer{padding:14px 0 25px;font-size:14px;color:var(--dim);flex-wrap:wrap}
     <label for="day" class="sr" data-t="scrub"></label>
     <input type="range" id="day" min="1" max="10" step="1" value="1" aria-describedby="hints">
     <p id="hints" class="hints" data-t="hints"></p>
+    <button class="skip" id="toQuestion" data-t="toQuestion"></button>
    </section>
    <section class="compare" aria-labelledby="compareTitle">
     <div class="crow"><h2 id="compareTitle" data-t="compare"></h2><button id="pin" class="outline"><i data-icon="pin"></i><span data-t="pin"></span></button></div>
@@ -125,9 +145,11 @@ footer{padding:14px 0 25px;font-size:14px;color:var(--dim);flex-wrap:wrap}
     <div class="step"><span data-t="practice"></span><div id="progress"></div></div>
     <h2 id="task" tabindex="-1"></h2>
     <p id="tip"></p>
+    <button class="skip" id="toDay" data-t="toDay"></button>
     <button id="answer"><span></span><i data-icon="check"></i></button>
     <p id="explain" role="status"></p>
     <button id="advance" class="outline" hidden><span data-t="advance"></span><i data-icon="right"></i></button>
+    <button id="fresh" class="outline" data-t="fresh" hidden></button>
    </section>
    <div class="legend">
     <h2 data-t="key"></h2><p data-t="keydesc"></p>
@@ -140,9 +162,11 @@ footer{padding:14px 0 25px;font-size:14px;color:var(--dim);flex-wrap:wrap}
  </div>
  <div id="status" role="status" aria-atomic="true" class="sr"></div><p id="errorAudio" role="alert"></p>
  <section class="folds" id="guide" tabindex="-1">
+  <div id="paper"><h2 data-t="brand"></h2><p id="paperSource"></p></div>
   <details id="table"><summary><i data-icon="table"></i><span data-t="table"></span></summary>
    <div class="inside"><p id="trend"></p><table><caption class="sr" data-t="series"></caption><thead><tr><th scope="col" data-t="day"></th><th scope="col" data-t="value"></th><th scope="col" data-t="change"></th></tr></thead><tbody></tbody></table></div>
   </details>
+  <section id="paperTask"><h2 data-t="practice"></h2><ol></ol></section>
   <details id="editor"><summary><i data-icon="pen"></i><span data-t="edit"></span></summary>
    <div class="inside">
     <label for="data" data-t="data"></label><input type="text" id="data" maxlength="180" spellcheck="false" autocomplete="off" aria-describedby="help alertData" dir="ltr">
@@ -162,6 +186,8 @@ footer{padding:14px 0 25px;font-size:14px;color:var(--dim);flex-wrap:wrap}
 // Lake by Ear · pure functions. The same domain is used for every lesson.
 const lake = Object.freeze({
   sample: [16,24,20,58,72,88,null,43,43,64],
+  // A second observation series tests the same skills with different answers.
+  field: [0,36,51,63,78,null,49,49,22,29],
   read(text) {
     const parts=text.trim().split(/[\s,;]+/);
     if(parts.length<4||parts.length>14) return 'countError';
@@ -196,6 +222,10 @@ const lake = Object.freeze({
 });
 
 const copy={
+toQuestion:['Go to the question','Ir a la pregunta'],toDay:['Return to the day slider','Volver a la barra de días'],
+fresh:['Try a second lake','Probar con otro lago'],field:['Second lake · practice data','Segundo lago · datos ficticios'],
+paperIntro:['Use the readings to explain your answers. A dash means the daily change is unknown.','Explica tus respuestas con los datos. La raya indica que no se conoce el cambio diario.'],
+checked:['Checked day','Día comprobado'],
 already:['Offline copy · help','Copia local · ayuda'],
 // The two columns can be read side by side.
 skip:['Go to table and lesson tools','Ir a la tabla y a los recursos'],
@@ -376,7 +406,7 @@ function lakePlot(canvas,series,index,fixed,es) {
 const $=id=>document.getElementById(id), all=s=>Array.from(document.querySelectorAll(s));
 const text=(id,value)=>{$(id).textContent=value};
 let es=location.hash==='#es', data=lake.sample, current=0, pinned=null, questions=lake.questions(data), q=0;
-let hidden=false, playing=false, sound=true, solved=false, attempted=false, findDay;
+let hidden=false, playing=false, sound=true, solved=false, attempted=false, findDay, checked=null;
 let audio=null, album=null, timer=null, audioCycle=0;
 const t=k=>copy[k][es?1:0], day=i=>t('day')+' '+(i+1);
 const reading=v=>v===null?t('miss'):v+' cm';
@@ -405,9 +435,9 @@ function compareText(){
   return first+day(current)+' · '+reading(data[current])+'. '+(diff===null?t('gapCompare'):t('delta')+' '+change(diff)+'.');
 }
 function review(){
-  const question=questions[q],dif=lake.difference(data,current-1,current);
+  const question=questions[q],i=checked,dif=lake.difference(data,i-1,i);
   const pair=['riseQ','fallQ','flatQ'].includes(question.name);
-  const proof=pair?(dif===null?t('noPair'):day(current-1)+' → '+day(current)+', '+data[current-1]+' → '+data[current]+' cm ('+change(dif)+').'):day(current)+', '+reading(data[current])+'.';
+  const proof=pair?(dif===null?t('noPair'):day(i-1)+' → '+day(i)+', '+data[i-1]+' → '+data[i]+' cm ('+change(dif)+').'):day(i)+', '+reading(data[i])+'.';
   return (solved?t('correct'):t('tryAgain'))+' '+proof+(solved&&q===questions.length-1?' '+t('done'):'');
 }
 function selected(announce=false){
@@ -415,10 +445,12 @@ function selected(announce=false){
   $('day').value=String(current+1);
   $('day').setAttribute('aria-valuetext',describe(current)+(pinned!==null?'. '+compareText():''));
   text('comparison',compareText());
-  $('answer').querySelector('span').textContent=t('check')+' '+(current+1);
+  $('answer').querySelector('span').textContent=solved?t('checked')+' '+(checked+1):t('check')+' '+(current+1);
   $('answer').disabled=solved;
-  text('explain',attempted?review():'');
+  const feedback=attempted?review():'';
+  if($('explain').textContent!==feedback)text('explain',feedback);
   $('advance').hidden=!solved;
+  $('fresh').hidden=!(solved&&q===questions.length-1&&data===lake.sample);
   btn('advance',q===questions.length-1?'again':'advance');
   btn('pin',pinned===null?'pin':'unpin');
   all('tbody tr').forEach((r,i)=>r.setAttribute('aria-current',String(i===current)));
@@ -451,7 +483,11 @@ function translate(){
   all('[data-a]').forEach(b=>{b.setAttribute('aria-label',t(b.dataset.a));b.title=t(b.dataset.a)});
   $('lang').querySelector('span').textContent=es?'EN':'ES';
   $('lang').setAttribute('aria-label',t('lang'));$('lang').lang=es?'en':'es';
-  text('source',(data===lake.sample?t('sample'):t('custom'))+' · '+data.length+' '+t('days'));
+  text('source',t(data===lake.sample?'sample':data===lake.field?'field':'custom')+' · '+data.length+' '+t('days'));
+  text('paperSource',$('source').textContent+'. '+t('paperIntro'));
+  document.querySelector('#paperTask ol').replaceChildren(...questions.map(item=>{
+    const li=document.createElement('li');li.textContent=t(item.name);return li;
+  }));
   text('legendText',t(sound?'preview':'quiet'));
   text('alertData','');$('data').removeAttribute('aria-invalid');text('errorAudio','');
   $('day').max=data.length;
@@ -496,7 +532,7 @@ function tone(v){
   }
 }
 function move(i,announce=false){
-  if(i!==current){attempted=false;solved=false}
+  if(i!==current&&!solved){attempted=false;checked=null}
   current=i;selected(announce);
 }
 function jump(i,announce=true){stop();move(i,announce);tone(data[i])}
@@ -513,7 +549,7 @@ function play(){
 }
 function loadSeries(values){
   stop();data=values;questions=lake.questions(values);q=0;current=0;pinned=null;
-  attempted=solved=false;
+  attempted=solved=false;checked=null;
   $('data').value=data.map(n=>n===null?'-':n).join(' ');
   translate();$('editor').open=false;$('day').focus();text('status',t('changed')+' '+describe(0));
 }
@@ -524,6 +560,8 @@ $('play').onclick=play;
 $('prev').onclick=()=>jump((current+data.length-1)%data.length);
 $('next').onclick=()=>jump((current+1)%data.length);
 $('day').oninput=e=>jump(Number(e.currentTarget.value)-1,false);
+$('toQuestion').onclick=()=>{stop();$('task').focus()};
+$('toDay').onclick=()=>{stop();$('day').focus()};
 $('water').onclick=e=>{if(!hidden&&findDay)jump(findDay(e.offsetX))};
 $('veil').onclick=()=>{
   hidden=!hidden;$('veil').setAttribute('aria-pressed',String(hidden));
@@ -538,11 +576,11 @@ $('pair').onclick=()=>{
   timer=setTimeout(()=>tone(data[current]),Number($('speed').value));
 };
 $('answer').onclick=()=>{
-  stop();attempted=true;solved=questions[q].days.includes(current);selected();
-  if(solved)$('advance').focus({preventScroll:true});
+  stop();attempted=true;checked=current;solved=questions[q].days.includes(checked);selected();
+  if(solved)$('advance').focus();
 };
 $('advance').onclick=()=>{
-  stop();q=(q+1)%questions.length;solved=false;attempted=false;question();selected();
+  stop();q=(q+1)%questions.length;solved=false;attempted=false;checked=null;question();selected();
   $('task').focus();text('status',t(questions[q].name+'tip'));
 };
 all('[data-sample]').forEach(b=>b.onclick=()=>{
@@ -551,6 +589,7 @@ all('[data-sample]').forEach(b=>b.onclick=()=>{
   text('status',$('legendText').textContent);tone(v);
 });
 $('reset').onclick=()=>loadSeries(lake.sample);
+$('fresh').onclick=()=>loadSeries(lake.field);
 $('set').onclick=()=>{
   const result=lake.read($('data').value);
   if(typeof result==='string'){
@@ -568,6 +607,15 @@ $('save').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+let restoreFold=false;
+window.addEventListener('beforeprint',()=>{
+  stop();
+  if(!$('table').open){restoreFold=true;$('table').open=true}
+});
+window.addEventListener('afterprint',()=>{
+  if(restoreFold)$('table').open=false;
+  restoreFold=false;
+});
 window.addEventListener('resize',paint);
 if(window.ResizeObserver)new ResizeObserver(paint).observe($('plot'));
 $('data').value=data.map(v=>v===null?'-':v).join(' ');
